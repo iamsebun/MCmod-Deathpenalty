@@ -1,16 +1,16 @@
 # 死亡祖咒（deathpenalty）
 
+加强死亡惩罚的效果，提高死亡成本，平衡整合包体验的同时增加多模组情况下食物的消耗
+
 Forge 1.20.1 模组。存档内第一次死亡不惩罚，之后 1 小时内的连续死亡会逐级加重惩罚；牛奶无法解除，
 只能用投掷物「圣灵祝福」净化。
 
 - modId：`deathpenalty`
-- 版本：0.3.3（Forge 47.3.0 / Minecraft 1.20.1 / Java 17）
-- 贴图：模组图标与原版风格的临时贴图一律借用原版素材（下界之星 / 凋零骷髅头 / 信标），
-  个人绘制的美术贴图留待后续替换。
+- 版本：0.3.4（Forge 47.3.0 / Minecraft 1.20.1 / Java 17）
 
 ## 安装
 
-从 [v0.3.3 发布页](https://github.com/iamsebun/MCmod-Deathpenalty/releases/tag/v0.3.3) 下载 `deathpenalty-0.3.3.jar`，放进 `.minecraft/mods/`。联机时客户端和服务器使用同一版本。
+从 [v0.3.4 发布页](https://github.com/iamsebun/MCmod-Deathpenalty/releases/tag/v0.3.4) 下载 `deathpenalty-0.3.4.jar`，放进 `.minecraft/mods/`。联机时客户端和服务器使用同一版本。
 
 ## 玩法
 
@@ -87,7 +87,7 @@ Forge 1.20.1 模组。存档内第一次死亡不惩罚，之后 1 小时内的�
 - `/deathpenalty hud [<x> <y> | reset]` 调整 HUD 位置并写回配置
 
 ## 开发
-- 用 Java 17 构建：`gradlew build` → `build/libs/deathpenalty-0.3.3.jar`
+- 用 Java 17 构建：`gradlew build` → `build/libs/deathpenalty-0.3.4.jar`
 - 测试：`gradlew runGameTestServer` → **21 个 GameTest 用例**：惩罚 I/II/III 数值、硬锁血、牛奶无效、
   吃满解锁、受攻击失败、环境伤害、信标判定、到期解锁、连续死亡升级、窗口重置、意志薄弱叠加与倍率、可见惩罚效果与牛奶后补回、圣灵祝福效果
   （1 小时 / 赦免一次 / 消耗）、HUD 布局计算、合成表注册、战利品池注入。
