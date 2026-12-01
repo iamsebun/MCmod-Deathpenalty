@@ -3,21 +3,27 @@ package com.example.deathpenalty.gametest;
 import com.example.deathpenalty.Config;
 import com.example.deathpenalty.Deathpenalty;
 import com.example.deathpenalty.effect.FragileWillEffect;
-import com.example.deathpenalty.logic.BeaconMercy;
 import com.example.deathpenalty.logic.DeathPenaltyHandler;
 import com.example.deathpenalty.logic.HudLayout;
 import com.example.deathpenalty.registry.ModEffects;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.monster.Zombie;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BeaconBlockEntity;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.level.storage.loot.LootTable;
-import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.Event;
@@ -62,11 +68,11 @@ public final class DeathPenaltyGameTests {
     }
 
     private static void assertEffect(GameTestHelper helper, Player player, MobEffect effect,
-                                     int minAmplifier, int ticks, String what) {
+                                     int amplifier, int ticks, String what) {
         MobEffectInstance instance = player.getEffect(effect);
         helper.assertTrue(instance != null, what + "：效果缺失");
-        helper.assertTrue(instance.getAmplifier() >= minAmplifier,
-                what + "：等级期望 >= " + minAmplifier + "，实际 " + instance.getAmplifier());
+        helper.assertTrue(instance.getAmplifier() == amplifier,
+                what + "：等级期望 " + amplifier + "，实际 " + instance.getAmplifier());
         helper.assertTrue(instance.getDuration() > ticks - 40 && instance.getDuration() <= ticks,
                 what + "：时长期望约 " + ticks + " tick，实际 " + instance.getDuration());
     }
@@ -91,11 +97,11 @@ public final class DeathPenaltyGameTests {
         assertNear(helper, player.getMaxHealth(), 20.0F, "惩罚 I 不应改变生命上限");
         helper.assertTrue(!player.hasEffect(ModEffects.FRAGILE_WILL.get()), "惩罚 I 不该给意志薄弱");
 
-        assertEffect(helper, player, MobEffects.HUNGER, 0, T1, "诅咒 I 饥饿 I");
-        assertEffect(helper, player, MobEffects.MOVEMENT_SLOWDOWN, 0, 60 * 20, "诅咒 I 缓慢 I");
-        assertEffect(helper, player, MobEffects.WEAKNESS, 0, 60 * 20, "诅咒 I 虚弱 I");
-        assertEffect(helper, player, MobEffects.DIG_SLOWDOWN, 0, 60 * 20, "诅咒 I 挖掘疲劳 I");
-        assertEffect(helper, player, MobEffects.CONFUSION, 0, 8 * 20, "诅咒 I 反胃（8s）");
+        assertEffect(helper, player, MobEffects.HUNGER, 0, T1, "惩罚 I 饥饿");
+        assertEffect(helper, player, MobEffects.MOVEMENT_SLOWDOWN, 0, 60 * 20, "惩罚 I 缓慢");
+        assertEffect(helper, player, MobEffects.WEAKNESS, 0, 60 * 20, "惩罚 I 虚弱");
+        assertEffect(helper, player, MobEffects.DIG_SLOWDOWN, 0, 60 * 20, "惩罚 I 挖掘疲劳");
+        assertEffect(helper, player, MobEffects.CONFUSION, 0, 8 * 20, "惩罚 I 反胃");
 
         helper.assertTrue(player.getPersistentData().getLong(K_UNTIL) > 0, "惩罚 I 应记录结束时间");
         helper.succeed();
@@ -110,11 +116,11 @@ public final class DeathPenaltyGameTests {
 
         assertNear(helper, player.getHealth(), 5.0F, "惩罚 II 锁血");
         helper.assertTrue(player.getFoodData().getFoodLevel() == 4, "惩罚 II 饥饿值应为 4");
-        assertEffect(helper, player, MobEffects.HUNGER, 2, T2, "诅咒 II 饥饿 III");
-        assertEffect(helper, player, MobEffects.MOVEMENT_SLOWDOWN, 0, 90 * 20, "诅咒 II 缓慢 I");
-        assertEffect(helper, player, MobEffects.WEAKNESS, 0, 90 * 20, "诅咒 II 虚弱 I");
-        assertEffect(helper, player, MobEffects.DIG_SLOWDOWN, 0, 90 * 20, "诅咒 II 挖掘疲劳 I");
-        assertEffect(helper, player, MobEffects.CONFUSION, 0, 10 * 20, "诅咒 II 反胃（10s）");
+        assertEffect(helper, player, MobEffects.HUNGER, 2, T2, "惩罚 II 饥饿 III");
+        assertEffect(helper, player, MobEffects.MOVEMENT_SLOWDOWN, 0, 90 * 20, "惩罚 II 缓慢");
+        assertEffect(helper, player, MobEffects.WEAKNESS, 0, 90 * 20, "惩罚 II 虚弱");
+        assertEffect(helper, player, MobEffects.DIG_SLOWDOWN, 0, 90 * 20, "惩罚 II 挖掘疲劳");
+        assertEffect(helper, player, MobEffects.CONFUSION, 0, 5 * 20, "惩罚 II 反胃");
         helper.assertTrue(player.getPersistentData().getLong(K_UNTIL) - player.level().getGameTime() > T2 - 200,
                 "惩罚 II 总时长应约 5 分钟");
         helper.succeed();
@@ -127,13 +133,13 @@ public final class DeathPenaltyGameTests {
         Player player = freshPlayer(helper);
         DeathPenaltyHandler.activate(player, 3);
 
-        assertNear(helper, player.getHealth(), 2.0F, "诅咒 III 锁血");
-        helper.assertTrue(player.getFoodData().getFoodLevel() == 1, "诅咒 III 饥饿值应为 1");
-        assertEffect(helper, player, MobEffects.HUNGER, 3, T2, "诅咒 III 饥饿 IV");
-        assertEffect(helper, player, MobEffects.MOVEMENT_SLOWDOWN, 1, 90 * 20, "诅咒 III 缓慢 II");
-        assertEffect(helper, player, MobEffects.WEAKNESS, 1, 90 * 20, "诅咒 III 虚弱 II");
-        assertEffect(helper, player, MobEffects.DIG_SLOWDOWN, 2, 90 * 20, "诅咒 III 挖掘疲劳 III");
-        assertEffect(helper, player, MobEffects.CONFUSION, 0, 15 * 20, "诅咒 III 反胃（15s）");
+        assertNear(helper, player.getHealth(), 2.0F, "惩罚 III 锁血");
+        helper.assertTrue(player.getFoodData().getFoodLevel() == 4, "惩罚 III 饥饿值应为 4");
+        assertEffect(helper, player, MobEffects.HUNGER, 3, T2, "惩罚 III 饥饿 IV");
+        assertEffect(helper, player, MobEffects.MOVEMENT_SLOWDOWN, 1, 90 * 20, "惩罚 III 缓慢 II");
+        assertEffect(helper, player, MobEffects.WEAKNESS, 1, 90 * 20, "惩罚 III 虚弱 II");
+        assertEffect(helper, player, MobEffects.DIG_SLOWDOWN, 2, 90 * 20, "惩罚 III 挖掘疲劳 III");
+        assertEffect(helper, player, MobEffects.CONFUSION, 0, 15 * 20, "惩罚 III 反胃");
         helper.assertTrue(player.getPersistentData().getLong(K_UNTIL) - player.level().getGameTime() > T3 - 200,
                 "惩罚 III 总时长应约 10 分钟");
 
@@ -145,6 +151,136 @@ public final class DeathPenaltyGameTests {
     }
 
     // ------------------------------------------------------------------ 硬锁血 + 牛奶无效
+
+    private static void tickRecovery(Player player, int ticks) {
+        for (int i = 0; i < ticks; i++) {
+            DeathPenaltyHandler.tickPlayer(player);
+        }
+    }
+
+    @GameTest(template = TEMPLATE, batch = "deathpenalty", timeoutTicks = 100)
+    public static void fullFoodUnlocksAllTiers(GameTestHelper helper) {
+        Player player = freshPlayer(helper);
+        for (int level = 1; level <= 3; level++) {
+            DeathPenaltyHandler.resetEverything(player);
+            player.setHealth(player.getMaxHealth());
+            DeathPenaltyHandler.activate(player, level);
+            player.getFoodData().setFoodLevel(19);
+            tickRecovery(player, 601);
+            player.setHealth(player.getMaxHealth());
+            tickRecovery(player, 1);
+            assertNear(helper, player.getHealth(), DeathPenaltyHandler.lockHealth(level), "未吃满时不能解锁");
+
+            player.getFoodData().setFoodLevel(20);
+            tickRecovery(player, 1);
+            player.getFoodData().setFoodLevel(19);
+            tickRecovery(player, 599);
+            player.setHealth(player.getMaxHealth());
+            // 重登时使用状态恢复逻辑，不额外推进在线判定。
+            DeathPenaltyHandler.tickEnsure(player, player.getPersistentData(), player.level().getGameTime(), true);
+            assertNear(helper, player.getHealth(), DeathPenaltyHandler.lockHealth(level), "满 30 秒前仍锁血");
+            player.setHealth(player.getMaxHealth());
+            tickRecovery(player, 1);
+            assertNear(helper, player.getHealth(), player.getMaxHealth(), "通过判定后能够恢复生命");
+            helper.assertTrue(player.hasEffect(ModEffects.DEATH_PENALTY.get()), "解锁后仍应显示诅咒");
+            helper.assertTrue(player.hasEffect(MobEffects.HUNGER), "解锁后仍应保留饥饿");
+        }
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = "deathpenalty", timeoutTicks = 100)
+    public static void attackCancelsOnlyAttempt(GameTestHelper helper) {
+        Player player = helper.makeMockSurvivalPlayer();
+        DeathPenaltyHandler.activate(player, 1);
+        player.getFoodData().setFoodLevel(20);
+        tickRecovery(player, 600);
+        Zombie attacker = EntityType.ZOMBIE.create(helper.getLevel());
+        player.hurt(player.damageSources().mobAttack(attacker), 2.0F);
+        assertNear(helper, player.getHealth(), 8.0F, "受攻击照常扣血");
+        player.getFoodData().setFoodLevel(19);
+        tickRecovery(player, 1);
+        player.getFoodData().setFoodLevel(20);
+        tickRecovery(player, 601);
+        player.setHealth(20.0F);
+        tickRecovery(player, 1);
+        assertNear(helper, player.getHealth(), 10.0F, "再次吃满不能重试");
+        helper.succeed();
+    }
+
+    @GameTest(template = TEMPLATE, batch = "deathpenalty", timeoutTicks = 100)
+    public static void environmentalDamageKeepsAttempt(GameTestHelper helper) {
+        Player player = helper.makeMockSurvivalPlayer();
+        DeathPenaltyHandler.activate(player, 1);
+        player.getFoodData().setFoodLevel(20);
+        tickRecovery(player, 300);
+        player.hurt(player.damageSources().fall(), 2.0F);
+        assertNear(helper, player.getHealth(), 8.0F, "摔落照常扣血");
+        tickRecovery(player, 301);
+        player.setHealth(20.0F);
+        tickRecovery(player, 1);
+        assertNear(helper, player.getHealth(), 20.0F, "摔落不打断计时");
+        helper.succeed();
+    }
+
+    private static Player respawnAt(GameTestHelper helper, BlockPos beacon, double xOffset) {
+        Player player = freshPlayer(helper);
+        player.setPos(beacon.getX() + xOffset, beacon.getY(), beacon.getZ() + 0.5);
+        player.getPersistentData().putInt(K_PENDING, 3);
+        postRespawn(player);
+        return player;
+    }
+
+    @GameTest(template = TEMPLATE, batch = "deathpenalty", timeoutTicks = 100)
+    public static void beaconMercyUsesActiveRange(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos column = helper.absolutePos(new BlockPos(2, 7, 2));
+        int surface = level.getHeight(Heightmap.Types.WORLD_SURFACE, column.getX(), column.getZ());
+        BlockPos beacon = column.atY(Math.max(column.getY(), surface + 2));
+        level.setBlockAndUpdate(beacon, Blocks.BEACON.defaultBlockState());
+        Player inactive = respawnAt(helper, beacon, 0.5);
+        helper.assertTrue(inactive.hasEffect(MobEffects.WEAKNESS), "未激活信标不能减免虚弱");
+        helper.assertTrue(inactive.hasEffect(MobEffects.DIG_SLOWDOWN), "未激活信标不能减免挖掘疲劳");
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                BlockPos base = beacon.offset(x, -1, z);
+                level.setBlockAndUpdate(base, Blocks.IRON_BLOCK.defaultBlockState());
+                helper.assertTrue(level.getBlockState(base).is(BlockTags.BEACON_BASE_BLOCKS), "应铺好信标底座");
+            }
+        }
+        BeaconBlockEntity active = (BeaconBlockEntity) level.getBlockEntity(beacon);
+        helper.assertTrue(active != null, "应创建信标方块实体");
+        // 第一次扫描光柱，第二次走原版每 80 tick 检查底座的分支。
+        ServerLevelData time = level.getServer().getWorldData().overworldData();
+        long originalTime = time.getGameTime();
+        try {
+            time.setGameTime(originalTime - Math.floorMod(originalTime, 80));
+            BeaconBlockEntity.tick(level, beacon, level.getBlockState(beacon), active);
+            BeaconBlockEntity.tick(level, beacon, level.getBlockState(beacon), active);
+        } finally {
+            time.setGameTime(originalTime);
+        }
+        helper.assertTrue(!active.getBeamSections().isEmpty(),
+                "测试信标应已激活并显示光柱，实际层数为 " + active.saveWithoutMetadata().getInt("Levels"));
+        Player inside = respawnAt(helper, beacon, 20.5);
+        Player outside = respawnAt(helper, beacon, 21.5);
+        helper.assertTrue(!inside.hasEffect(MobEffects.WEAKNESS), "信标范围内应减免虚弱");
+        helper.assertTrue(!inside.hasEffect(MobEffects.DIG_SLOWDOWN), "信标范围内应减免挖掘疲劳");
+        helper.assertTrue(outside.hasEffect(MobEffects.WEAKNESS), "超出范围不能减免虚弱");
+        helper.assertTrue(outside.hasEffect(MobEffects.DIG_SLOWDOWN), "超出范围不能减免挖掘疲劳");
+        for (MobEffect effect : new MobEffect[]{MobEffects.HUNGER, MobEffects.MOVEMENT_SLOWDOWN,
+                MobEffects.CONFUSION, ModEffects.FRAGILE_WILL.get(), ModEffects.DEATH_PENALTY.get()}) {
+            helper.assertTrue(inside.hasEffect(effect), "仍应保留 " + effect.getDescriptionId());
+        }
+        helper.assertTrue(inside.getFoodData().getFoodLevel() == 4, "信标范围内仍扣饱食度");
+        inside.setHealth(inside.getMaxHealth());
+        DeathPenaltyHandler.tickEnsure(inside, inside.getPersistentData(), inside.level().getGameTime(), true);
+        assertNear(helper, inside.getHealth(), 2.0F, "信标范围内仍锁血");
+        helper.assertTrue(!inside.hasEffect(MobEffects.WEAKNESS), "每 tick 刷新不得补回减免效果");
+        inside.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100));
+        DeathPenaltyHandler.clearPenalty(inside);
+        helper.assertTrue(inside.hasEffect(MobEffects.WEAKNESS), "清理时应保留其他来源的虚弱");
+        helper.succeed();
+    }
 
     @GameTest(template = TEMPLATE, batch = "deathpenalty", timeoutTicks = 120)
     public static void hardLockSurvivesHealingAndMilk(GameTestHelper helper) {
@@ -185,90 +321,6 @@ public final class DeathPenaltyGameTests {
         player.setHealth(20.0F);
         DeathPenaltyHandler.tickEnsure(player, data, player.level().getGameTime(), true);
         assertNear(helper, player.getHealth(), 20.0F, "到期后血量不再被锁");
-        helper.succeed();
-    }
-
-    // ------------------------------------------------------------------ 饱食度回满 -> 免伤窗口
-
-    @GameTest(template = TEMPLATE, batch = "deathpenalty", timeoutTicks = 100)
-    public static void mercyWindowBlocksOneHit(GameTestHelper helper) {
-        Player player = freshPlayer(helper);
-        DeathPenaltyHandler.activate(player, 1);
-        CompoundTag data = player.getPersistentData();
-        long now = player.level().getGameTime();
-        helper.assertTrue(data.getLong("dp_mercyUntil") == 0L, "刚激活时还没有免伤窗口");
-
-        // 饥饿值没回满 -> 不给
-        player.getFoodData().setFoodLevel(19);
-        DeathPenaltyHandler.tickEnsure(player, data, now, true);
-        helper.assertTrue(data.getLong("dp_mercyUntil") == 0L, "没吃满不该给免伤");
-
-        // 吃满这一刻 -> 获得窗口
-        player.getFoodData().setFoodLevel(20);
-        DeathPenaltyHandler.tickEnsure(player, data, now + 1L, true);
-        long mercyUntil = data.getLong("dp_mercyUntil");
-        helper.assertTrue(mercyUntil > now, "吃满后应获得免伤窗口，实际 mercyUntil=" + mercyUntil);
-        helper.assertTrue(mercyUntil - (now + 1L) <= DeathPenaltyHandler.mercyTicks(),
-                "免伤窗口应为 " + DeathPenaltyHandler.mercyTicks() + " tick");
-
-        // 窗口内的第一次伤害被完全挡掉，窗口随即失效
-        net.minecraftforge.event.entity.living.LivingAttackEvent attack =
-                new net.minecraftforge.event.entity.living.LivingAttackEvent(
-                        player, player.damageSources().generic(), 5.0F);
-        MinecraftForge.EVENT_BUS.post(attack);
-        helper.assertTrue(attack.isCanceled(), "免伤窗口内的伤害应被取消");
-        helper.assertTrue(data.getLong("dp_mercyUntil") == 0L, "挡下伤害后窗口应失效");
-        helper.assertTrue(data.getBoolean("dp_mercyUsed"), "挡下伤害后本轮诅咒不再给免伤");
-
-        // 再用同样的手法吃满也不给
-        player.getFoodData().setFoodLevel(10);
-        DeathPenaltyHandler.tickEnsure(player, data, now + 2L, true);
-        player.getFoodData().setFoodLevel(20);
-        DeathPenaltyHandler.tickEnsure(player, data, now + 3L, true);
-        helper.assertTrue(data.getLong("dp_mercyUntil") == 0L, "同一轮诅咒只给一次免伤");
-        helper.succeed();
-    }
-
-    // ------------------------------------------------------------------ 信标减伤
-
-    @GameTest(template = TEMPLATE, batch = "deathpenalty", timeoutTicks = 100)
-    public static void beaconMitigationSkipsDebuffs(GameTestHelper helper) {
-        Player player = freshPlayer(helper);
-        DeathPenaltyHandler.setForcedMitigation(Boolean.TRUE);
-        try {
-            DeathPenaltyHandler.activate(player, 3);
-        } finally {
-            DeathPenaltyHandler.setForcedMitigation(null);
-        }
-
-        for (MobEffect effect : new MobEffect[]{MobEffects.HUNGER, MobEffects.MOVEMENT_SLOWDOWN,
-                MobEffects.WEAKNESS, MobEffects.DIG_SLOWDOWN, MobEffects.CONFUSION}) {
-            helper.assertTrue(!player.hasEffect(effect),
-                    "信标减伤后不该有 debuff：" + effect.getDescriptionId());
-        }
-        assertNear(helper, player.getHealth(), 2.0F, "信标减伤仍然扣血");
-        helper.assertTrue(player.getFoodData().getFoodLevel() == 1, "信标减伤仍然扣饥饿值");
-        helper.assertTrue(player.hasEffect(ModEffects.FRAGILE_WILL.get()), "信标减伤不消除意志薄弱");
-        assertNear(helper, player.getMaxHealth(), 15.0F, "意志薄弱 I 级上限仍在");
-        helper.assertTrue(player.hasEffect(ModEffects.DEATH_PENALTY.get()), "HUD 用的可见效果仍要存在");
-
-        // tick 刷新时不能把 debuff 又补回来
-        DeathPenaltyHandler.tickEnsure(player, player.getPersistentData(), player.level().getGameTime(), true);
-        helper.assertTrue(!player.hasEffect(MobEffects.HUNGER), "tick 后仍不该补回饥饿");
-        helper.succeed();
-    }
-
-    @GameTest(template = TEMPLATE, batch = "deathpenalty", timeoutTicks = 100)
-    public static void beaconRangeMath(GameTestHelper helper) {
-        BlockPos beacon = new BlockPos(0, 64, 0);
-        // I 级信标：半径 20
-        helper.assertTrue(BeaconMercy.inBeaconRange(beacon, 1, new Vec3(0.5D, 64.0D, 0.5D), 384), "信标正上方算范围内");
-        helper.assertTrue(BeaconMercy.inBeaconRange(beacon, 1, new Vec3(20.4D, 64.0D, 0.5D), 384), "水平 20 格内");
-        helper.assertTrue(!BeaconMercy.inBeaconRange(beacon, 1, new Vec3(20.6D, 64.0D, 0.5D), 384), "水平超过 20 格不算");
-        helper.assertTrue(BeaconMercy.inBeaconRange(beacon, 1, new Vec3(0.5D, 64.0D - 20.0D, 0.5D), 384), "下方 20 格内算");
-        helper.assertTrue(!BeaconMercy.inBeaconRange(beacon, 1, new Vec3(0.5D, 64.0D - 21.0D, 0.5D), 384), "下方超过 20 格不算");
-        helper.assertTrue(BeaconMercy.inBeaconRange(beacon, 4, new Vec3(0.5D, 200.0D, 0.5D), 384), "IV 级向上覆盖很高");
-        helper.assertTrue(!BeaconMercy.inBeaconRange(beacon, 0, new Vec3(0.5D, 64.0D, 0.5D), 384), "未激活的信标不算");
         helper.succeed();
     }
 

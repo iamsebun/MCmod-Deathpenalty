@@ -2,16 +2,16 @@
   "item.deathpenalty.spirit_blessing": "圣灵祝福",
   "entity.deathpenalty.spirit_blessing": "圣灵祝福",
   "effect.deathpenalty.fragile_will": "意志薄弱",
-  "effect.deathpenalty.death_penalty": "死亡诅咒",
+  "effect.deathpenalty.death_penalty": "死亡祖咒",
   "effect.deathpenalty.spirit_blessing": "圣灵祝福",
-  "deathpenalty.hud.penalty": "死亡诅咒 %s · %s",
+  "deathpenalty.hud.penalty": "死亡祖咒 %s · %s",
   "deathpenalty.hud.blessing": "圣灵庇护 · %s",
   "deathpenalty.desc.fragile_will": "诅咒加深，灵魂虚弱。",
   "deathpenalty.desc.spirit_blessing": "大天使的祝福，魂灵得以复苏",
-  "deathpenalty.desc.spirit_blessing.hint": "掷出后净化范围内玩家的死亡诅咒；无惩罚者获得 1 小时庇护（可赦免一次死亡诅咒）",
-  "deathpenalty.msg.first_death": "这是你在本存档中的第一次死亡 —— 死亡诅咒未激活。",
-  "deathpenalty.msg.expired": "死亡诅咒已结束。",
+  "deathpenalty.desc.spirit_blessing.hint": "掷出后净化范围内玩家的死亡祖咒；无诅咒者获得 1 小时庇护（可赦免一次死亡祖咒）",
+  "deathpenalty.msg.first_death": "这是你在本存档中的第一次死亡 —— 死亡祖咒未激活。",
+  "deathpenalty.msg.expired": "死亡祖咒已结束。",
   "deathpenalty.msg.blessed": "天使降福，魂灵充盈",
-  "deathpenalty.msg.blessing_effect": "你获得了 1 小时的圣灵祝福：可赦免一次死亡诅咒。",
-  "deathpenalty.msg.pardoned": "圣灵祝福替你挡下了这一次死亡诅咒。"
+  "deathpenalty.msg.blessing_effect": "你获得了 1 小时的圣灵祝福：可赦免一次死亡祖咒。",
+  "deathpenalty.msg.pardoned": "圣灵祝福替你挡下了这一次死亡祖咒。"
 }

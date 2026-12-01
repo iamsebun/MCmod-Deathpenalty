@@ -62,7 +62,7 @@ public final class DeathPenaltyCommands {
             return 0;
         }
         DeathPenaltyHandler.resetEverything(player);
-        ctx.getSource().sendSuccess(() -> Component.literal("死亡惩罚状态已完全重置").withStyle(ChatFormatting.GREEN), false);
+        ctx.getSource().sendSuccess(() -> Component.literal("死亡祖咒状态已完全重置").withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
 
@@ -82,7 +82,7 @@ public final class DeathPenaltyCommands {
             return 0;
         }
         DeathPenaltyHandler.activate(player, level);
-        ctx.getSource().sendSuccess(() -> Component.literal("已施加死亡惩罚 " + level).withStyle(ChatFormatting.RED), false);
+        ctx.getSource().sendSuccess(() -> Component.literal("已施加死亡祖咒 " + level).withStyle(ChatFormatting.RED), false);
         return 1;
     }
 

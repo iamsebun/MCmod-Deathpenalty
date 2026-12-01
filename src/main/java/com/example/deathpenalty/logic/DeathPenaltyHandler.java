@@ -6,23 +6,20 @@ import com.example.deathpenalty.effect.FragileWillEffect;
 import com.example.deathpenalty.registry.ModEffects;
 import java.util.UUID;
 import net.minecraft.ChatFormatting;
-import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingAttackEvent;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -37,7 +34,7 @@ import net.minecraftforge.fml.common.Mod;
  *   <li>链条：I -> II -> III，第 4 次及以后一直 III；每次死亡把「1 小时」计时重置；
  *       超过 1 小时没死，下次死亡回到 I。</li>
  *   <li>M2=B：意志薄弱线性 -25%（I 75% / II 50% / III 25% / IV 15% / V 10%）。</li>
- *   <li>M3=A：硬锁血——不改 max_health，每 tick 把血量压回 10/5/2，任何回血（含药水/金苹果）都被压回去。</li>
+ *   <li>吃满后有一次 30 秒的判定机会，通过后本轮解除锁血。</li>
  *   <li>牛奶：惩罚期间的五个原版负面效果 + 意志薄弱都会在 0.5 秒内被重新补上，等价于「牛奶解不掉」。</li>
  * </ul>
  */
@@ -50,16 +47,13 @@ public final class DeathPenaltyHandler {
     private static final String K_PENDING = "dp_pending";
     private static final String K_LEVEL = "dp_level";
     private static final String K_LOCK_HP = "dp_lockHp";
+    private static final String K_RECOVERY_TICKS = "dp_recoveryTicks";
+    private static final int RECOVERY_TICKS = 30 * 20;
+    private static final int RECOVERY_FINISHED = -1;
     private static final String K_UNTIL = "dp_until";
     private static final String K_FRAGILE_LVL = "dp_fragileLvl";
     private static final String K_FRAGILE_UNTIL = "dp_fragileUntil";
     private static final String K_E = "dp_e_";
-    /** 饱食度回满后的免伤窗口（结束时间）。 */
-    private static final String K_MERCY_UNTIL = "dp_mercyUntil";
-    /** 本次诅咒是否已经用掉了这一次免伤。 */
-    private static final String K_MERCY_USED = "dp_mercyUsed";
-    /** 上一 tick 的饥饿值，用来识别「刚刚回满」这个瞬间。 */
-    private static final String K_PREV_FOOD = "dp_prevFood";
 
     private static final String[] PENALTY_EFFECTS = {"hunger", "slowness", "weakness", "mining", "nausea"};
 
@@ -75,26 +69,13 @@ public final class DeathPenaltyHandler {
         };
     }
 
-    /** 三档诅咒的饥饿值锁定（点）：I 4、II 4、III 1。 */
-    public static int lockHunger(int level) {
-        return switch (level) {
-            case 1, 2 -> 4;
-            default -> 1;
-        };
-    }
-
-    /** 三档诅咒的主时长（tick）：3 / 5 / 10 分钟。 */
+    /** 三档惩罚的主时长（tick）：3 / 5 / 10 分钟。 */
     public static int penaltyDuration(int level) {
         return switch (level) {
             case 1 -> 3 * 60 * 20;
             case 2 -> 5 * 60 * 20;
             default -> 10 * 60 * 20;
         };
-    }
-
-    /** 饱食度回满后获得的免伤窗口（tick）。 */
-    public static int mercyTicks() {
-        return Config.CURSE_MERCY_SECONDS.get() * 20;
     }
 
     private static MobEffect effectFor(String key) {
@@ -108,20 +89,21 @@ public final class DeathPenaltyHandler {
         };
     }
 
-    /** 各档的等级：I 全是 I 级；II 只有饥饿 III；III 是饥饿 IV / 缓慢 II / 虚弱 II / 挖掘疲劳 III / 反胃 I。 */
     private static int amplifier(int level, String key) {
-        if (level <= 1) {
+        if (key.equals("hunger")) {
+            return switch (level) {
+                case 1 -> 0;
+                case 2 -> 2;
+                default -> 3;
+            };
+        }
+        if (level < 3) {
             return 0;
         }
-        if (level == 2) {
-            return "hunger".equals(key) ? 2 : 0; // 饥饿 III
-        }
         return switch (key) {
-            case "hunger" -> 3;                 // 饥饿 IV
-            case "slowness" -> 1;               // 缓慢 II
-            case "weakness" -> 1;               // 虚弱 II
-            case "mining" -> 2;                 // 挖掘疲劳 III
-            default -> 0;                       // 反胃 I
+            case "mining" -> 2; // 挖掘疲劳 III
+            case "nausea" -> 0;
+            default -> 1;       // 缓慢 II / 虚弱 II
         };
     }
 
@@ -136,7 +118,7 @@ public final class DeathPenaltyHandler {
         if (level == 2) {
             return switch (key) {
                 case "hunger" -> 5 * 60 * 20;
-                case "nausea" -> 10 * 20;
+                case "nausea" -> 5 * 20;
                 default -> 90 * 20;
             };
         }
@@ -164,8 +146,12 @@ public final class DeathPenaltyHandler {
 
     // ---------------------------------------------------------------- 激活惩罚
 
-    /** 真正施加某一级诅咒（重生后 / 调试命令调用）。 */
+    /** 真正施加某一级惩罚（重生后 / 调试命令调用）。 */
     public static void activate(Player player, int level) {
+        activate(player, level, false);
+    }
+
+    private static void activate(Player player, int level, boolean beaconMercy) {
         level = Math.max(1, Math.min(3, level));
         CompoundTag data = player.getPersistentData();
         long now = player.level().getGameTime();
@@ -173,42 +159,28 @@ public final class DeathPenaltyHandler {
         data.putInt(K_LEVEL, level);
         data.putLong(K_UNTIL, now + penaltyDuration(level));
         data.putFloat(K_LOCK_HP, lockHealth(level));
-        // 新一轮诅咒：免伤窗口重新计
-        data.remove(K_MERCY_UNTIL);
-        data.putBoolean(K_MERCY_USED, false);
+        data.remove(K_RECOVERY_TICKS);
 
-        // 信标减伤：重生点（没有重生点就按玩家当前位置）落在激活的信标范围内时，
-        // 不施加任何 debuff（意志薄弱除外），但血量与饥饿值照样扣
-        boolean mitigated = isMitigatedAtSpawn(player);
-        if (!mitigated) {
-            for (String key : PENALTY_EFFECTS) {
-                data.putLong(K_E + key, now + effectTicks(level, key));
-            }
-        } else {
-            for (String key : PENALTY_EFFECTS) {
-                data.remove(K_E + key);
-            }
-        }
-
-        // 硬锁血 + 饥饿值（上限不变，可自然恢复）
+        // 硬锁血 + 饥饿值 4 点（上限不变，可自然恢复）
         if (player.getHealth() > lockHealth(level)) {
             player.setHealth(lockHealth(level));
         }
-        player.getFoodData().setFoodLevel(lockHunger(level));
+        player.getFoodData().setFoodLevel(4);
         player.getFoodData().setSaturation(0.0F);
         player.getFoodData().setExhaustion(0.0F);
-        // 记下这一刻的饥饿值：只有「之后回满」才会给免伤，避免一直免疫
-        data.putInt(K_PREV_FOOD, lockHunger(level));
 
-        if (!mitigated) {
-            for (String key : PENALTY_EFFECTS) {
-                ensureEffect(player, effectFor(key), amplifier(level, key), effectTicks(level, key));
+        for (String key : PENALTY_EFFECTS) {
+            if (beaconMercy && (key.equals("weakness") || key.equals("mining"))) {
+                data.remove(K_E + key);
+                continue;
             }
+            int ticks = effectTicks(level, key);
+            data.putLong(K_E + key, now + ticks);
+            ensureEffect(player, effectFor(key), amplifier(level, key), ticks);
         }
-        // 可见状态：物品栏里能看到「死亡诅咒」效果，HUD 也靠它读等级与倒计时
+        // 可见状态：物品栏里能看到「死亡惩罚」效果，HUD 也靠它读等级与倒计时
         ensureEffect(player, ModEffects.DEATH_PENALTY.get(), level - 1, penaltyDuration(level));
-        // 诅咒 III 自带 1 小时「意志薄弱」I 级（/deathpenalty apply 3 也要按同样规则生效，
-        // 信标减伤也不会去掉意志薄弱）
+        // 惩罚 III 自带 1 小时「意志薄弱」I 级（/deathpenalty apply 3 也要按同样规则生效）
         if (level >= 3 && data.getLong(K_FRAGILE_UNTIL) <= now) {
             data.putInt(K_FRAGILE_LVL, clampFragile(Math.max(1, data.getInt(K_FRAGILE_LVL))));
             data.putLong(K_FRAGILE_UNTIL, now + Config.chainWindowTicks());
@@ -219,31 +191,6 @@ public final class DeathPenaltyHandler {
             ensureEffect(player, ModEffects.FRAGILE_WILL.get(),
                     clampFragile(data.getInt(K_FRAGILE_LVL)) - 1, (int) (fragileUntil - now));
         }
-    }
-
-    /** GameTest 用：强制信标减伤判定的结果（null = 走真实的信标检测）。 */
-    static Boolean forcedMitigation;
-
-    public static void setForcedMitigation(Boolean value) {
-        forcedMitigation = value;
-    }
-
-    /** 重生点是否在激活的信标范围内（重生点没有就退回玩家当前位置）。 */
-    public static boolean isMitigatedAtSpawn(Player player) {
-        if (forcedMitigation != null) {
-            return forcedMitigation;
-        }
-        if (!Config.CURSE_BEACON_MITIGATION.get()) {
-            return false;
-        }
-        Vec3 probe = player.position();
-        if (player instanceof ServerPlayer serverPlayer) {
-            BlockPos respawn = serverPlayer.getRespawnPosition();
-            if (respawn != null) {
-                probe = Vec3.atCenterOf(respawn);
-            }
-        }
-        return BeaconMercy.covers(player, probe);
     }
 
     private static void ensureEffect(Player player, MobEffect effect, int amp, int ticks) {
@@ -307,7 +254,7 @@ public final class DeathPenaltyHandler {
         CompoundTag data = player.getPersistentData();
         for (String key : PENALTY_EFFECTS) {
             MobEffect effect = effectFor(key);
-            if (effect != null) {
+            if (effect != null && data.contains(K_E + key)) {
                 player.removeEffect(effect);
             }
             data.remove(K_E + key);
@@ -315,9 +262,7 @@ public final class DeathPenaltyHandler {
         player.removeEffect(ModEffects.DEATH_PENALTY.get());
         data.remove(K_UNTIL);
         data.remove(K_LOCK_HP);
-        data.remove(K_MERCY_UNTIL);
-        data.remove(K_MERCY_USED);
-        data.remove(K_PREV_FOOD);
+        data.remove(K_RECOVERY_TICKS);
         data.putInt(K_LEVEL, 0);
     }
 
@@ -407,13 +352,10 @@ public final class DeathPenaltyHandler {
 
     @SubscribeEvent
     public static void onClone(PlayerEvent.Clone event) {
-        if (!event.isWasDeath()) {
-            return;
-        }
         CompoundTag from = event.getOriginal().getPersistentData();
         CompoundTag to = event.getEntity().getPersistentData();
         for (String key : new String[]{K_EVER_DIED, K_CHAIN, K_LAST_DEATH, K_PENDING, K_LEVEL, K_LOCK_HP,
-                K_UNTIL, K_FRAGILE_LVL, K_FRAGILE_UNTIL, K_MERCY_UNTIL, K_MERCY_USED, K_PREV_FOOD}) {
+                K_UNTIL, K_FRAGILE_LVL, K_FRAGILE_UNTIL, K_RECOVERY_TICKS}) {
             if (from.contains(key)) {
                 to.put(key, from.get(key).copy());
             }
@@ -436,7 +378,7 @@ public final class DeathPenaltyHandler {
         int pending = data.getInt(K_PENDING);
         if (pending > 0 && Config.enabled()) {
             data.putInt(K_PENDING, 0);
-            activate(player, pending); // 按需求：处罚生效时不再往聊天框发提示，只靠 HUD / 物品栏效果
+            activate(player, pending, BeaconMercy.coversRespawn(player));
         } else {
             data.putInt(K_PENDING, 0);
             tickEnsure(player, data, player.level().getGameTime(), true);
@@ -450,42 +392,55 @@ public final class DeathPenaltyHandler {
         }
     }
 
-    /**
-     * 免伤窗口内挡下伤害：这次攻击完全无效，窗口随即失效（等价于「受到圣灵庇佑的半神之躯」）。
-     */
-    @SubscribeEvent
-    public static void onAttack(LivingAttackEvent event) {
-        if (!(event.getEntity() instanceof Player player)) {
+    // ---------------------------------------------------------------- tick
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onDamage(LivingDamageEvent event) {
+        if (!(event.getEntity() instanceof Player player) || player.level().isClientSide
+                || event.getAmount() <= 0 || !(event.getSource().getEntity() instanceof LivingEntity)) {
             return;
         }
         CompoundTag data = player.getPersistentData();
-        long now = player.level().getGameTime();
-        long mercyUntil = data.getLong(K_MERCY_UNTIL);
-        if (mercyUntil > now && data.getLong(K_UNTIL) > now) {
-            data.remove(K_MERCY_UNTIL);
-            data.putBoolean(K_MERCY_USED, true);
-            event.setCanceled(true);
-            if (player.level() instanceof ServerLevel serverLevel) {
-                serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                        SoundEvents.SHIELD_BLOCK, SoundSource.PLAYERS, 0.9F, 1.3F);
-            }
+        if (data.getLong(K_UNTIL) > player.level().getGameTime() && data.getFloat(K_LOCK_HP) > 0
+                && (data.getInt(K_RECOVERY_TICKS) > 0
+                    || (!data.contains(K_RECOVERY_TICKS) && player.getFoodData().getFoodLevel() >= 20))) {
+            data.putInt(K_RECOVERY_TICKS, RECOVERY_FINISHED);
         }
     }
-
-    // ---------------------------------------------------------------- tick
 
     @SubscribeEvent
     public static void onPlayerTick(TickEvent.PlayerTickEvent event) {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer player)) {
             return;
         }
+        tickPlayer(player);
+    }
+
+    /** 推进一 tick 的在线判定并刷新当前诅咒。 */
+    public static void tickPlayer(Player player) {
         CompoundTag data = player.getPersistentData();
         if (!data.contains(K_UNTIL) && !data.contains(K_FRAGILE_UNTIL)) {
             return;
         }
         long now = player.level().getGameTime();
+        advanceRecovery(player, data, now);
         boolean refreshEffects = player.tickCount % 10 == 0;
         tickEnsure(player, data, now, refreshEffects);
+    }
+
+    private static void advanceRecovery(Player player, CompoundTag data, long now) {
+        if (!player.isAlive() || data.getLong(K_UNTIL) <= now || data.getFloat(K_LOCK_HP) <= 0) {
+            return;
+        }
+        int remaining = data.getInt(K_RECOVERY_TICKS);
+        if (remaining > 1) {
+            data.putInt(K_RECOVERY_TICKS, remaining - 1);
+        } else if (remaining == 1) {
+            data.remove(K_LOCK_HP);
+            data.putInt(K_RECOVERY_TICKS, RECOVERY_FINISHED);
+        } else if (!data.contains(K_RECOVERY_TICKS) && player.getFoodData().getFoodLevel() >= 20) {
+            data.putInt(K_RECOVERY_TICKS, RECOVERY_TICKS);
+        }
     }
 
     /** 每 tick 兜底：锁血、补回被牛奶/指令清掉的效果、到期清理。 */
@@ -501,27 +456,6 @@ public final class DeathPenaltyHandler {
                 if (lock > 0 && player.getHealth() > lock + 1.0E-4F) {
                     player.setHealth(lock);
                 }
-
-                // 免伤窗口：诅咒期间把饥饿值重新吃满的那一刻，获得 30 秒免伤；
-                // 窗口内挨到伤害就把这次伤害完全挡掉、窗口随即失效（每轮诅咒只给一次挡下的机会）。
-                long mercyUntil = data.getLong(K_MERCY_UNTIL);
-                if (mercyUntil > 0 && now >= mercyUntil) {
-                    data.remove(K_MERCY_UNTIL);
-                }
-                int food = player.getFoodData().getFoodLevel();
-                int prevFood = data.getInt(K_PREV_FOOD);
-                if (Config.CURSE_MERCY_ENABLED.get()
-                        && !data.getBoolean(K_MERCY_USED)
-                        && data.getLong(K_MERCY_UNTIL) <= 0
-                        && food >= 20 && prevFood < 20) {
-                    data.putLong(K_MERCY_UNTIL, now + mercyTicks());
-                    if (player.level() instanceof ServerLevel serverLevel) {
-                        serverLevel.playSound(null, player.getX(), player.getY(), player.getZ(),
-                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.PLAYERS, 0.7F, 1.6F);
-                    }
-                }
-                data.putInt(K_PREV_FOOD, food);
-
                 if (refreshEffects) {
                     int level = data.getInt(K_LEVEL);
                     for (String key : PENALTY_EFFECTS) {
@@ -572,8 +506,6 @@ public final class DeathPenaltyHandler {
                         : "-")
                 + " maxHealth=" + player.getMaxHealth()
                 + " health=" + player.getHealth()
-                + " mercy=" + (data.getLong(K_MERCY_UNTIL) > now
-                        ? (data.getLong(K_MERCY_UNTIL) - now) / 20 + "s" : "-")
                 + " blessing=" + (hasSpiritBlessing(player) ? "yes" : "-");
     }
 
