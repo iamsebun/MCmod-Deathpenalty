@@ -1,0 +1,17 @@
+{
+  "item.deathpenalty.spirit_blessing": "圣灵祝福",
+  "entity.deathpenalty.spirit_blessing": "圣灵祝福",
+  "effect.deathpenalty.fragile_will": "意志薄弱",
+  "effect.deathpenalty.death_penalty": "死亡惩罚",
+  "effect.deathpenalty.spirit_blessing": "圣灵祝福",
+  "deathpenalty.hud.penalty": "死亡惩罚 %s · %s",
+  "deathpenalty.hud.blessing": "圣灵庇护 · %s",
+  "deathpenalty.desc.fragile_will": "诅咒加深，灵魂虚弱。",
+  "deathpenalty.desc.spirit_blessing": "大天使的祝福，魂灵得以复苏",
+  "deathpenalty.desc.spirit_blessing.hint": "掷出后净化范围内玩家的死亡惩罚；无惩罚者获得 1 小时庇护（可赦免一次死亡惩罚）",
+  "deathpenalty.msg.first_death": "这是你在本存档中的第一次死亡 —— 死亡惩罚未激活。",
+  "deathpenalty.msg.expired": "死亡惩罚已结束。",
+  "deathpenalty.msg.blessed": "天使降福，魂灵充盈",
+  "deathpenalty.msg.blessing_effect": "你获得了 1 小时的圣灵祝福：可赦免一次死亡惩罚。",
+  "deathpenalty.msg.pardoned": "圣灵祝福替你挡下了这一次死亡惩罚。"
+}

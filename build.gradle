@@ -1,0 +1,95 @@
+plugins {
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+
+version = mod_version
+group = mod_group_id
+base { archivesName = mod_id }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(17)
+
+minecraft {
+    mappings channel: mapping_channel, version: mapping_version
+    runs {
+        configureEach {
+            workingDirectory project.file('run')
+            property 'forge.logging.console.level', 'debug'
+            mods { "deathpenalty" { source sourceSets.main } }
+        }
+        client { property 'forge.enabledGameTestNamespaces', mod_id }
+        server { property 'forge.enabledGameTestNamespaces', mod_id; args '--nogui' }
+        gameTestServer { property 'forge.enabledGameTestNamespaces', mod_id }
+        data {
+            workingDirectory project.file('run-data')
+            args '--mod', mod_id, '--all', '--output', file('src/generated/resources/'), '--existing', file('src/main/resources/')
+        }
+    }
+}
+
+sourceSets.main.resources { srcDir 'src/generated/resources' }
+
+// Non-ASCII comments and strings are normal in a Chinese-language project, but javac defaults to
+// the platform charset (GBK on a zh-CN Windows box) and then refuses to compile. Pin UTF-8 so the
+// build never depends on the machine's locale.
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+repositories {
+    maven { url = uri('../.maven-local') }
+    maven { url = 'https://bmclapi2.bangbang93.com/maven/' }
+    maven { url = 'https://maven.aliyun.com/repository/public/' }
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "net.minecraftforge:forge:${minecraft_version}-${forge_version}"
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    var replaceProperties = [
+            minecraft_version: minecraft_version, minecraft_version_range: '[1.20.1,1.99)',
+            forge_version: forge_version, forge_version_range: '[47,)',
+            loader_version_range: '[47,)',
+            mod_id: mod_id, mod_name: mod_name, mod_license: mod_license,
+            mod_version: mod_version, mod_authors: mod_authors, mod_description: mod_description,
+    ]
+    inputs.properties replaceProperties
+    filesMatching(['META-INF/mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+tasks.named('jar', Jar).configure {
+    manifest {
+        attributes([
+                'Specification-Title'     : mod_id,
+                'Specification-Vendor'    : mod_authors,
+                'Specification-Version'   : '1',
+                'Implementation-Title'    : project.name,
+                'Implementation-Version'  : project.jar.archiveVersion,
+                'Implementation-Vendor'   : mod_authors,
+        ])
+    }
+    finalizedBy 'reobfJar'
+    // GameTest 用例只在开发期用 runGameTestServer 跑，不需要进发布 jar
+    exclude 'com/example/deathpenalty/gametest/**'
+}
+
+// GameTest 的自定义结构是「世界目录里的 .snbt 文本文件」（1.20.1 的 StructureUtils 就是这么找的），
+// 不能打进 jar，所以在跑 runGameTestServer 之前把它从 src/gametest/ 复制进 run/world/。
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    doFirst {
+        ['run/world/gameteststructures', 'run/gameteststructures'].each { target ->
+            def dir = file(target)
+            dir.mkdirs()
+            copy {
+                from file('src/gametest/gameteststructures')
+                into dir
+            }
+        }
+    }
+}
