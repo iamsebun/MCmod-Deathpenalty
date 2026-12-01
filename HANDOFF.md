@@ -1,6 +1,6 @@
 # 交接文档 · 死亡祖咒（deathpenalty）
 
-> 最后更新：2026-12-01　当前版本 **0.3.0**　状态：**可构建、20/20 GameTest 通过、jar 已产出**
+> 最后更新：2026-12-01　当前版本 **0.3.1**　状态：**可构建、20/20 GameTest 通过、jar 已产出**
 > 工程目录：`C:\Users\Lokonana\mcstudio\mod-202611241517`（工程 id `mod-202611241517`）
 
 ---
@@ -12,7 +12,7 @@ Forge 1.20.1 的死亡惩罚模组：存档内**第一次死亡完全豁免**，
 ## 2. 快速上手
 
 ```bash
-# 构建（产物 build/libs/deathpenalty-0.3.0.jar）
+# 构建（产物 build/libs/deathpenalty-0.3.1.jar）
 ./gradlew build
 
 # 全部 GameTest（20 个用例，约 30–40 秒）
@@ -32,8 +32,8 @@ Forge 1.20.1 的死亡惩罚模组：存档内**第一次死亡完全豁免**，
 | --- | --- |
 | modId | `deathpenalty`（**故意不改**，保证旧存档/旧物品不失效） |
 | 显示名 | 死亡祖咒 |
-| 版本 | 0.3.0 |
-| 作者 | Lokonana, DSH |
+| 版本 | 0.3.1 |
+| 作者 | Lokonana、SanhuaShinian、DSH、CodeX |
 | 平台 | Minecraft 1.20.1 / Forge 47.3.0 / Java 17 |
 | 包名 | `com.example.deathpenalty` |
 | 前置依赖 | 无（只依赖 forge 与 minecraft，均 `side="BOTH"`） |
@@ -155,8 +155,8 @@ BUILD SUCCESSFUL
 
 | 产物 | 路径 |
 | --- | --- |
-| 发布 jar | `build/libs/deathpenalty-0.3.0.jar`（50571 B，SHA256 `86D23CA3926019D2FDADAD5259F1156E4C479D6636BEF61421C075A1EDAED043`） |
-| 历史版本 | `build/libs/deathpenalty-0.1.0.jar`、`deathpenalty-0.2.0.jar` |
+| 发布 jar | `build/libs/deathpenalty-0.3.1.jar`（50595 B，SHA256 `e243d857113e1f3f50184b8d992ba9fc1aec9c5897cbf26696af2721a2e2344f`） |
+| 历史版本 | `build/libs/deathpenalty-0.1.0.jar`、`deathpenalty-0.2.0.jar`、`deathpenalty-0.3.0.jar` |
 | 说明文档 | `README.md`（玩法/配置/维护注意） |
 | 数据包模板 | `extras/datapack-example/`、`extras/datapack-mystical-agriculture/` |
 | 截图 | `docs/screenshots/`（0.2.0 时期） |
