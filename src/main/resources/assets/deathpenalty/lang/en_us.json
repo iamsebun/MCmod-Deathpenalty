@@ -2,16 +2,16 @@
   "item.deathpenalty.spirit_blessing": "Spirit Blessing",
   "entity.deathpenalty.spirit_blessing": "Spirit Blessing",
   "effect.deathpenalty.fragile_will": "Fragile Will",
-  "effect.deathpenalty.death_penalty": "Death Penalty",
+  "effect.deathpenalty.death_penalty": "Death Curse",
   "effect.deathpenalty.spirit_blessing": "Spirit Blessing",
-  "deathpenalty.hud.penalty": "Death Penalty %s · %s",
+  "deathpenalty.hud.penalty": "Death Curse %s · %s",
   "deathpenalty.hud.blessing": "Spirit Ward · %s",
   "deathpenalty.desc.fragile_will": "The curse deepens, the soul grows frail.",
   "deathpenalty.desc.spirit_blessing": "An archangel's blessing, the soul revives",
-  "deathpenalty.desc.spirit_blessing.hint": "Throw it to cleanse nearby players' penalties; those without one gain a 1-hour ward that pardons one death penalty",
-  "deathpenalty.msg.first_death": "First death in this world — the death penalty is not active yet.",
-  "deathpenalty.msg.expired": "The death penalty has worn off.",
+  "deathpenalty.desc.spirit_blessing.hint": "Throw it to cleanse nearby players' curses; those without one gain a 1-hour ward that pardons one death penalty",
+  "deathpenalty.msg.first_death": "First death in this world — the death curse is not active yet.",
+  "deathpenalty.msg.expired": "The death curse has worn off.",
   "deathpenalty.msg.blessed": "Grace descends, the soul is filled",
-  "deathpenalty.msg.blessing_effect": "You are blessed for 1 hour: one death penalty will be pardoned.",
-  "deathpenalty.msg.pardoned": "Your Spirit Blessing absorbed this death penalty."
+  "deathpenalty.msg.blessing_effect": "You are blessed for 1 hour: one death curse will be pardoned.",
+  "deathpenalty.msg.pardoned": "Your Spirit Blessing absorbed this death curse."
 }

@@ -22,6 +22,6 @@ public class Deathpenalty {
         ModEffects.EFFECTS.register(bus);
         ModEntities.ENTITIES.register(bus);
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, Config.SPEC);
-        LOGGER.info("[{}] loaded (death penalty I/II/III + fragile will + spirit blessing)", MOD_ID);
+        LOGGER.info("[{}] loaded (death curse I/II/III + fragile will + spirit blessing + beacon mercy)", MOD_ID);
     }
 }

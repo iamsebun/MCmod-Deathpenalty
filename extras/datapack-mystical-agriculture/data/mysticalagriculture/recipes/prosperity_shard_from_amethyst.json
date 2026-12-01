@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "group": "mysticalagriculture_prosperity_shard",
+  "ingredients": [
+    {
+      "item": "minecraft:amethyst_shard"
+    }
+  ],
+  "result": {
+    "item": "mysticalagriculture:prosperity_shard",
+    "count": 9
+  }
+}
