@@ -1,5 +1,7 @@
 # 交接文档 · 死亡祖咒（deathpenalty）
 
+> 以下为 0.3.1 的历史交接。0.3.3 的构建方式、当前玩法和变更见 [README](README.md) 与 [更新日志](CHANGELOG.md)。
+
 > 最后更新：2026-12-01　当前版本 **0.3.1**　状态：**可构建、20/20 GameTest 通过、jar 已产出**
 > 工程目录：`C:\Users\Lokonana\mcstudio\mod-202611241517`（工程 id `mod-202611241517`）
 

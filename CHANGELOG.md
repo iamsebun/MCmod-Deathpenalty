@@ -1,6 +1,14 @@
 # 更新日志
 
-版本号遵循 `MAJOR.MINOR.PATCH`，`0.x` 为开发期。下一版计划见 [NEXT.md](NEXT.md)。
+版本号遵循 `MAJOR.MINOR.PATCH`，`0.x` 为开发期。
+
+## [0.3.3] - 2026-12-01
+
+- 以 0.2.0 源码为基线落实 [NEXT.md](NEXT.md) 的需求，沿用 `deathpenalty` 的模组与注册 ID。
+- 三个等级在饱食度首次恢复到 20 点后开始 30 秒在线判定。玩家或生物造成的实际伤害会使本轮失败，环境伤害照常结算。通过后解除锁血，剩余效果照常生效。
+- 激活信标范围内重生时，只免除本轮诅咒施加的虚弱和挖掘疲劳。修改 I / III 级反胃时长及 II / III 级饥饿等级。
+- 旧版 `curse.mercy_on_full_hunger`、`curse.mercy_seconds` 和 `curse.beacon_mitigation` 不再控制本版机制。
+- 更新模组简介、中文效果名和 HUD。适用 Minecraft 1.20.1、Forge 47.3.0 和 Java 17，沿用 GPL-3.0。
 
 ## [0.3.1] - 2026-12-01
 
